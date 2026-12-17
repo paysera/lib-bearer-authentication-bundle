@@ -32,7 +32,10 @@ class BearerVoter implements VoterInterface
         /** @var UserInterface $user */
         $user = $token->getUser();
 
-        if ($user instanceof BearerUserInterface && $token->isAuthenticated() !== null) {
+        if (
+            $user instanceof BearerUserInterface
+            && (!method_exists($token, 'isAuthenticated') || $token->isAuthenticated(false))
+        ) {
             return VoterInterface::ACCESS_GRANTED;
         }
 
