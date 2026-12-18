@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Paysera\BearerAuthenticationBundle\Tests;
 
 use Paysera\BearerAuthenticationBundle\Entity\BearerUser;
+use Paysera\BearerAuthenticationBundle\Entity\BearerUserInterface;
 use Paysera\BearerAuthenticationBundle\Security\Token\BearerToken;
 use Paysera\BearerAuthenticationBundle\Security\Voter\BearerVoter;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManager;
 use Symfony\Component\Security\Core\Authorization\Voter\RoleVoter;
@@ -17,24 +17,21 @@ use Symfony\Component\Security\Core\User\UserInterface;
 
 class BearerVoterTest extends TestCase
 {
-    public function testAuthenticatedBearerUserIsGranted(): void
+    public function testBearerUserIsGranted(): void
     {
         $token = $this->createBearerUserToken();
-        if (Kernel::MAJOR_VERSION < 6) {
-            $token->setAuthenticated(true, false);
-        }
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($token));
         $this->assertTrue($this->isGranted($token));
     }
 
-    public function testUnauthenticatedBearerUserIsDenied(): void
+    public function testCustomBearerUserIsGranted(): void
     {
-        if (Kernel::MAJOR_VERSION >= 6) {
-            $this->markTestSkipped('Tokens have no authenticated flag since symfony 6');
-        }
+        $token = new BearerToken();
+        $token->setUser($this->createMock(BearerUserInterface::class));
 
-        $this->assertNotGranted($this->createBearerUserToken());
+        $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->vote($token));
+        $this->assertTrue($this->isGranted($token));
     }
 
     public function testTokenWithoutUserIsDenied(): void
@@ -46,9 +43,6 @@ class BearerVoterTest extends TestCase
     {
         $token = new BearerToken();
         $token->setUser($this->createMock(UserInterface::class));
-        if (Kernel::MAJOR_VERSION < 6) {
-            $token->setAuthenticated(true, false);
-        }
 
         $this->assertNotGranted($token);
     }

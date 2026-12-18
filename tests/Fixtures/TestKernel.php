@@ -7,25 +7,24 @@ namespace Paysera\BearerAuthenticationBundle\Tests\Fixtures;
 use Paysera\BearerAuthenticationBundle\PayseraBearerAuthenticationBundle;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
-use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Bundle\SecurityBundle\SecurityBundle;
-use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Kernel;
-use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
 class TestKernel extends Kernel
 {
-    use MicroKernelTrait;
-
     private string $directory;
+    private string $userProvider;
     private array $firewall;
 
-    public function __construct(string $directory, array $firewall)
+    public function __construct(string $directory, string $userProvider, array $firewall)
     {
         $this->directory = $directory;
+        $this->userProvider = $userProvider;
         $this->firewall = $firewall;
 
-        parent::__construct('test', false);
+        parent::__construct('test_' . md5($directory), false);
     }
 
     public function registerBundles(): iterable
@@ -52,33 +51,40 @@ class TestKernel extends Kernel
         return $this->directory . '/log';
     }
 
-    protected function configureContainer(ContainerConfigurator $container): void
+    public function registerContainerConfiguration(LoaderInterface $loader): void
     {
-        $container->extension('framework', ['secret' => 'test', 'test' => true]);
+        $loader->load(function (ContainerBuilder $container): void {
+            $container->loadFromExtension('framework', [
+                'secret' => 'test',
+                'router' => ['resource' => __DIR__ . '/routes.php', 'type' => 'php'],
+            ]);
+            $container->loadFromExtension('security', $this->createSecurityConfig());
 
-        $security = [
-            'providers' => [
-                'bearer_user' => ['id' => 'paysera_bearer_authentication.security_user.bearer_user_provider'],
-            ],
-            'firewalls' => [
-                'api' => ['pattern' => '^/api', 'stateless' => true, 'provider' => 'bearer_user'] + $this->firewall,
-            ],
-            'access_control' => [
-                ['path' => '^/api', 'roles' => 'ROLE_API'],
-            ],
-        ];
-        if (Kernel::MAJOR_VERSION < 6) {
-            $security['enable_authenticator_manager'] = true;
-        }
-        $container->extension('security', $security);
-
-        $container->services()->set('logger', NullLogger::class);
-        $container->services()->set(ApiController::class)->public()->tag('controller.service_arguments');
-        $container->services()->set(BearerHandler::class)->tag('paysera_bearer_authentication.handler');
+            $container->register('logger', NullLogger::class);
+            $container->register(PasswordUserProvider::class, PasswordUserProvider::class);
+            $container->register(ApiController::class, ApiController::class)->setPublic(true);
+            $container
+                ->register(BearerHandler::class, BearerHandler::class)
+                ->addTag('paysera_bearer_authentication.handler')
+            ;
+        });
     }
 
-    protected function configureRoutes(RoutingConfigurator $routes): void
+    private function createSecurityConfig(): array
     {
-        $routes->add('api', '/api')->controller(ApiController::class);
+        $config = [
+            'providers' => ['user' => ['id' => $this->userProvider]],
+            'firewalls' => [
+                'api' => ['pattern' => '^/api', 'stateless' => true, 'provider' => 'user'] + $this->firewall,
+            ],
+            'access_control' => [['path' => '^/api', 'roles' => 'ROLE_API']],
+        ];
+
+        $config[Kernel::MAJOR_VERSION < 5 ? 'encoders' : 'password_hashers'] = [PasswordUser::class => 'plaintext'];
+        if (Kernel::MAJOR_VERSION === 5) {
+            $config['enable_authenticator_manager'] = true;
+        }
+
+        return $config;
     }
 }
