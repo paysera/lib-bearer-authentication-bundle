@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## 2.1.0 2026-12-18
+### Added
+- Support for Symfony 6.4 and 7.4. On these versions Symfony rejects bearer tokens longer than 4096 characters.
+### Changed
+- `symfony/security-core` is required directly, so that version 8 is not installed next to Symfony 6.4 or 7.4.
+- On Symfony 6 and later the services `paysera_bearer_authentication.listener.bearer_listener` and
+  `paysera_bearer_authentication.security_authentication_provider.bearer_provider` are not registered. They implement
+  the old security system, which Symfony 6 removed.
+### Fixed
+- `BearerPassportAuthenticator` and `BearerVoter` no longer trigger the Symfony 5.4 deprecations of
+  `setAuthenticated()` and `isAuthenticated()`.
+
 ## 2.0.2 2026-11-13
 ### Security
 - Log records no longer carry the bearer token, the `Authorization` header or other header values (cookies included).

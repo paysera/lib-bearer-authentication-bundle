@@ -48,6 +48,8 @@ security:
         - { path: '^/api', roles: ROLE_ADMIN }
 ```
 
+For Symfony 6 and 7 use the same configuration without `enable_authenticator_manager`, which Symfony 7 rejects.
+
 All bearer handlers must be tagged with:
 ```xml
 <tag name="paysera_bearer_authentication.handler" />
@@ -74,3 +76,5 @@ The below table shows the supported PHP versions for this library, please review
 | 1.0.1           | 4.x             | 5.5         |
 | 2.x             | 4.x             | 7.4         |
 | 2.x             | 5.x             | 7.4         |
+| 2.1             | 6.4             | 8.1         |
+| 2.1             | 7.4             | 8.2         |

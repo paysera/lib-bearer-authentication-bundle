@@ -79,10 +79,16 @@ class BearerPassportAuthenticator extends AbstractAuthenticator
 
             $passport = new SelfValidatingPassport(new UserBadge($token->getToken(), [$this->userProvider, 'loadUserByIdentifier']));
 
-            $this->logger->info('Authenticated', [$passport->getUser()->getUsername()]);
+            $user = $passport->getUser();
+            $this->logger->info(
+                'Authenticated',
+                [method_exists($user, 'getUserIdentifier') ? $user->getUserIdentifier() : $user->getUsername()]
+            );
             $passport->setAttribute('bearer', $token);
-            $token->setUser($passport->getUser());
-            $token->setAuthenticated(true);
+            $token->setUser($user);
+            if (method_exists($token, 'setAuthenticated')) {
+                $token->setAuthenticated(true, false);
+            }
             $token->setAttributes($token->getAttributes());
 
             return $passport;

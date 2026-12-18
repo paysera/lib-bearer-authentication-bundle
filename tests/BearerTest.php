@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Paysera\BearerAuthenticationBundle\Tests;
 
+use Paysera\BearerAuthenticationBundle\Entity\BearerUserInterface;
 use Paysera\BearerAuthenticationBundle\Security\BearerPassportAuthenticator;
+use Paysera\BearerAuthenticationBundle\Security\User\BearerUserProvider;
+use Paysera\BearerAuthenticationBundle\Security\User\HandlerInterface;
+use Paysera\BearerAuthenticationBundle\Tests\Fixtures\IdentifierUser;
+use Paysera\BearerAuthenticationBundle\Tests\Fixtures\UsernameUser;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -16,6 +21,10 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 class BearerTest extends TestCase
 {
+    private $tokenStorage;
+    private $logger;
+    private $userProvider;
+
     public function setUp(): void
     {
         parent::setUp();
@@ -58,11 +67,7 @@ class BearerTest extends TestCase
     {
         $request = new Request();
         $request->headers->add(['Authorization' => 'Bearer secret-token']);
-        $this->userProvider = $this->getMockBuilder(UserProviderInterface::class)
-            ->onlyMethods(['loadUserByUsername', 'refreshUser', 'supportsClass'])
-            ->addMethods(['loadUserByIdentifier'])
-            ->getMock()
-        ;
+        $this->userProvider = $this->createMock(BearerUserProvider::class);
         $this->userProvider
             ->method('loadUserByIdentifier')
             ->willThrowException(new AuthenticationException('Bad credentials.'))
@@ -76,6 +81,38 @@ class BearerTest extends TestCase
         $this->expectException(AuthenticationException::class);
 
         $this->createAuthenticator()->authenticate($request);
+    }
+
+    public function testAuthenticatesUserWithIdentifier(): void
+    {
+        if (Kernel::MAJOR_VERSION < 6) {
+            $this->markTestSkipped('A user without getUsername() is possible since symfony 6');
+        }
+
+        $this->assertAuthenticates(new IdentifierUser(), 'identifier-user');
+    }
+
+    public function testAuthenticatesUserWithUsernameOnly(): void
+    {
+        if (Kernel::MAJOR_VERSION >= 6) {
+            $this->markTestSkipped('getUserIdentifier() is required since symfony 6');
+        }
+
+        $deprecations = [];
+        set_error_handler(static function (int $type, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, E_USER_DEPRECATED);
+
+        try {
+            $token = $this->assertAuthenticates(new UsernameUser(), 'username-user');
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertTrue($token->isAuthenticated(false));
+        $this->assertSame([], preg_grep('/setAuthenticated/', $deprecations));
     }
 
     public function testOnAuthenticationSuccess(): void
@@ -104,7 +141,7 @@ class BearerTest extends TestCase
         $this->createAuthenticator()->authenticate($request);
     }
 
-    public function dataBearerHeaders(): array
+    public static function dataBearerHeaders(): array
     {
         return [
             ['Bearer abc123', true],
@@ -114,6 +151,25 @@ class BearerTest extends TestCase
             ['Bear', false],
             ['', false],
         ];
+    }
+
+    private function assertAuthenticates(BearerUserInterface $user, string $expectedName): TokenInterface
+    {
+        $handler = $this->createMock(HandlerInterface::class);
+        $handler->method('getByToken')->with('token123')->willReturn($user);
+        $this->userProvider = new BearerUserProvider();
+        $this->userProvider->addHandler($handler);
+        $this->logger->expects($this->once())->method('info')->with('Authenticated', [$expectedName]);
+
+        $request = new Request();
+        $request->headers->add(['Authorization' => 'Bearer token123']);
+
+        $authenticator = $this->createAuthenticator();
+        $token = $authenticator->createToken($authenticator->authenticate($request), 'test');
+
+        $this->assertSame($user, $token->getUser());
+
+        return $token;
     }
 
     private function createAuthenticator(): BearerPassportAuthenticator
