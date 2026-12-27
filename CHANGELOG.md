@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## 2.2.0 2026-12-28
+### Security
+- `BearerVoter` grants `ROLE_API` only when both the token (`BearerTokenInterface`) and its user (`BearerUserInterface`)
+  are bearer ones. A bearer user who logs in another way, for example through `http_basic`, no longer gets `ROLE_API`
+  from this voter.
+- `BearerPassportAuthenticator` no longer puts the token into the token storage before authentication succeeds, so
+  a failed login does not leave its token there. A login already in the session is kept.
+### Changed
+- BC break: the constructor of `BearerPassportAuthenticator` no longer takes a `TokenStorageInterface`, because Symfony
+  stores the token itself. Only code that creates or extends this class, or redefines its service, needs a change.
+
 ## 2.1.0 2026-12-18
 ### Added
 - Support for Symfony 6.4 and 7.4. On these versions Symfony rejects bearer tokens longer than 4096 characters.

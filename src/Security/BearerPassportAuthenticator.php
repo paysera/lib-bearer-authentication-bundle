@@ -10,7 +10,6 @@ use Symfony\Component\HttpFoundation\HeaderBag;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
@@ -23,16 +22,13 @@ class BearerPassportAuthenticator extends AbstractAuthenticator
 {
     public const BEARER_REGEX = '/Bearer\s+(\S+)/';
 
-    private TokenStorageInterface $tokenStorage;
     private LoggerInterface $logger;
     private UserProviderInterface $userProvider;
 
     public function __construct(
-        TokenStorageInterface $tokenStorage,
         LoggerInterface $logger,
         UserProviderInterface $userProvider
     ) {
-        $this->tokenStorage = $tokenStorage;
         $this->logger = $logger;
         $this->userProvider = $userProvider;
     }
@@ -75,8 +71,6 @@ class BearerPassportAuthenticator extends AbstractAuthenticator
         $token->setToken($bearerToken);
 
         try {
-            $this->tokenStorage->setToken($token);
-
             $passport = new SelfValidatingPassport(new UserBadge($token->getToken(), [$this->userProvider, 'loadUserByIdentifier']));
 
             $user = $passport->getUser();
@@ -101,8 +95,6 @@ class BearerPassportAuthenticator extends AbstractAuthenticator
 
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response
     {
-        $this->tokenStorage->setToken($token);
-
         return null;
     }
 

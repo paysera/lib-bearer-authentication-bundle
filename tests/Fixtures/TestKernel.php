@@ -14,6 +14,8 @@ use Symfony\Component\HttpKernel\Kernel;
 
 class TestKernel extends Kernel
 {
+    public const TOKEN_STORAGE = 'test.token_storage';
+
     private string $directory;
     private string $userProvider;
     private array $firewall;
@@ -60,7 +62,9 @@ class TestKernel extends Kernel
             ]);
             $container->loadFromExtension('security', $this->createSecurityConfig());
 
+            $container->setAlias(self::TOKEN_STORAGE, 'security.token_storage')->setPublic(true);
             $container->register('logger', NullLogger::class);
+            $container->register(RejectingUserChecker::class, RejectingUserChecker::class);
             $container->register(PasswordUserProvider::class, PasswordUserProvider::class);
             $container->register(ApiController::class, ApiController::class)->setPublic(true);
             $container

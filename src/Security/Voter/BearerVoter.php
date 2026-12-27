@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Paysera\BearerAuthenticationBundle\Security\Voter;
 
-use Symfony\Component\Security\Core\User\UserInterface;
 use Paysera\BearerAuthenticationBundle\Entity\BearerUserInterface;
+use Paysera\BearerAuthenticationBundle\Security\Authentication\Token\BearerTokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 
@@ -29,10 +29,7 @@ class BearerVoter implements VoterInterface
             return VoterInterface::ACCESS_ABSTAIN;
         }
 
-        /** @var UserInterface $user */
-        $user = $token->getUser();
-
-        if ($user instanceof BearerUserInterface) {
+        if ($token instanceof BearerTokenInterface && $token->getUser() instanceof BearerUserInterface) {
             return VoterInterface::ACCESS_GRANTED;
         }
 

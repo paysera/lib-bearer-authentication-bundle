@@ -47,6 +47,14 @@ class BearerVoterTest extends TestCase
         $this->assertNotGranted($token);
     }
 
+    public function testVoterAbstainsForBearerUserOnOtherToken(): void
+    {
+        $token = $this->createMock(TokenInterface::class);
+        $token->method('getUser')->willReturn(new BearerUser('user', 'token123'));
+
+        $this->assertSame(VoterInterface::ACCESS_ABSTAIN, $this->vote($token));
+    }
+
     public function testOtherAttributeIsIgnored(): void
     {
         $this->assertSame(
