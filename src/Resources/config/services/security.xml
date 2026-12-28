@@ -19,7 +19,6 @@
         </service>
 
         <service id="Paysera\BearerAuthenticationBundle\Security\BearerPassportAuthenticator">
-            <argument type="service" id="security.token_storage"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="paysera_bearer_authentication.security_user.bearer_user_provider"/>
         </service>

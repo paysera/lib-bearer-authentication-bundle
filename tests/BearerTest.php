@@ -14,14 +14,12 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Kernel;
-use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 class BearerTest extends TestCase
 {
-    private $tokenStorage;
     private $logger;
     private $userProvider;
 
@@ -33,7 +31,6 @@ class BearerTest extends TestCase
             $this->markTestSkipped('Skipping tests for below symfony 5');
         }
 
-        $this->tokenStorage = $this->createMock(TokenStorageInterface::class);
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->userProvider = $this->createMock(UserProviderInterface::class);
     }
@@ -119,12 +116,6 @@ class BearerTest extends TestCase
     {
         $token = $this->createMock(TokenInterface::class);
 
-        $this->tokenStorage
-            ->expects($this->once())
-            ->method('setToken')
-            ->with($token)
-        ;
-
         $response = $this
             ->createAuthenticator()
             ->onAuthenticationSuccess(new Request(), $token, 'test')
@@ -175,7 +166,6 @@ class BearerTest extends TestCase
     private function createAuthenticator(): BearerPassportAuthenticator
     {
         return new BearerPassportAuthenticator(
-            $this->tokenStorage,
             $this->logger,
             $this->userProvider,
         );
